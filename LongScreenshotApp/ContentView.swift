@@ -80,7 +80,7 @@ struct ContentView: View {
                 let url = VideoImporter.writeTemporaryFile(data: data)
                 startProcessing(url)
             } catch {
-                showError("无法读取所选视频：\\(error.localizedDescription)")
+                showError("无法读取所选视频：" + error.localizedDescription)
             }
         }
     }
@@ -100,10 +100,10 @@ struct ContentView: View {
                 let url = VideoImporter.writeTemporaryFile(data: data)
                 startProcessing(url)
             } catch {
-                showError("无法读取所选文件：\\(error.localizedDescription)")
+                showError("无法读取所选文件：" + error.localizedDescription)
             }
         case .failure(let error):
-            showError("选择文件失败：\\(error.localizedDescription)")
+            showError("选择文件失败：" + error.localizedDescription)
         }
     }
 
