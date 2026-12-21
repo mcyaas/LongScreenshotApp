@@ -7,6 +7,12 @@ struct ResultView: View {
 
     @State private var showSavedAlert = false
 
+    private var dimensionText: String {
+        let width = Int(image.size.width * image.scale)
+        let height = Int(image.size.height * image.scale)
+        return "\(width) × \(height) px"
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             // 顶部工具栏
@@ -39,6 +45,12 @@ struct ResultView: View {
                     .scaledToFit()
             }
             .background(Color(.systemGroupedBackground))
+
+            // 尺寸信息
+            Text(dimensionText)
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .padding(.top, 8)
 
             // 底部操作栏
             HStack(spacing: 40) {
