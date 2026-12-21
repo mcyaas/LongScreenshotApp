@@ -81,7 +81,11 @@ jobs:
         run: |
           # 清理旧版本遗留的附件
           gh release delete-asset v1.1 LongScreenshotApp.ipa --yes || true
-          gh release create v1.1 ScreenLong.ipa \
+          gh release upload v1.1 ScreenLong.ipa --clobber \
+            || gh release create v1.1 ScreenLong.ipa \
+              --title "录屏长图 v1.1" \
+              --notes "上传录屏生成长图版本。IPA 为未签名包，需用 AltStore / Sideloadly / SideStore 等工具自签安装。" \
+              --latest
+          gh release edit v1.1 \
             --title "录屏长图 v1.1" \
-            --notes "上传录屏生成长图版本。IPA 为未签名包，需用 AltStore / Sideloadly / SideStore 等工具自签安装。" \
-            --latest || gh release upload v1.1 ScreenLong.ipa --clobber
+            --notes "上传录屏生成长图版本。IPA 为未签名包，需用 AltStore / Sideloadly / SideStore 等工具自签安装。"
