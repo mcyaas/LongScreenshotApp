@@ -1,13 +1,10 @@
 import SwiftUI
 
 @main
-struct LongScreenshotApp: App {
-    @StateObject private var recorder = ScreenRecorder()
-
+struct ScreenLongApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .environmentObject(recorder)
         }
     }
 }

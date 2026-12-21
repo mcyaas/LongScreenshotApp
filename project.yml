@@ -1,7 +1,7 @@
-name: LongScreenshotApp
+name: ScreenLong
 
 targets:
-  LongScreenshotApp:
+  ScreenLong:
     type: application
     platform: iOS
     deploymentTarget: "16.0"
@@ -10,7 +10,7 @@ targets:
     settings:
       base:
         INFOPLIST_FILE: LongScreenshotApp/Info.plist
-        PRODUCT_BUNDLE_IDENTIFIER: com.longscreenshot.app
+        PRODUCT_BUNDLE_IDENTIFIER: com.screenlong.app
         DEVELOPMENT_TEAM: ""
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
@@ -18,7 +18,7 @@ targets:
       path: LongScreenshotApp/Info.plist
       properties:
         CFBundleDevelopmentRegion: zh_CN
-        CFBundleDisplayName: 截长图
+        CFBundleDisplayName: 录屏长图
         CFBundleShortVersionString: "1.1"
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

@@ -1,26 +1,16 @@
 #!/bin/bash
-# iOS 截长图 App 构建脚本
+# iOS 录屏长图 App 构建脚本
 # 在 Mac 上运行此脚本以编译项目
 
 set -e
 
-PROJECT_NAME="LongScreenshotApp"
-SCHEME_NAME="LongScreenshotApp"
+PROJECT_NAME="ScreenLong"
+SCHEME_NAME="ScreenLong"
 CONFIGURATION="Release"
 
 echo "=== 创建 Xcode 项目 ==="
 
-# 创建临时 Xcode 项目
-mkdir -p "${PROJECT_NAME}.xcodeproj"
-
-# 使用 xcodebuild 从源码编译
-# 注意: 需要先在 Xcode 中创建项目，或者使用 Swift Package Manager
-
-# 方案一: 使用 swiftc 直接编译（仅用于语法检查）
-echo "检查源文件..."
-find LongScreenshotApp -name "*.swift" -exec echo "  {}" \;
-
-# 方案二: 生成 xcodeproj（需要安装 xcodegen）
+# 使用 xcodegen 生成 xcodeproj（需要安装 xcodegen）
 if command -v xcodegen &> /dev/null; then
     echo "使用 XcodeGen 生成项目..."
     xcodegen generate
