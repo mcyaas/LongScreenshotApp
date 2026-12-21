@@ -55,8 +55,7 @@ LongScreenshotApp/
 
 ```bash
 brew install xcodegen
-pip3 install pillow
-python3 scripts/gen_app_icon.py
+base64 -D -i scripts/AppIcon-1024.png.b64 -o LongScreenshotApp/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
 xcodegen generate
 open ScreenLong.xcodeproj
 # 在 Xcode 中选择 Signing Team 并 Build
