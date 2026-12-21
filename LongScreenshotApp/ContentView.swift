@@ -2,15 +2,10 @@ import SwiftUI
 import PhotosUI
 
 struct ContentView: View {
-    @EnvironmentObject var recorder: ScreenRecorder
-
     @State private var isProcessing = false
     @State private var processingProgress: Double = 0
     @State private var processingError: String?
     @State private var resultImage: UIImage?
-
-    @State private var showRecorderAlert = false
-    @State private var recorderAlertMessage = ""
 
     // 从相册选择的视频（PhotosPicker）
     @State private var pickedItem: PhotosPickerItem?
@@ -29,36 +24,12 @@ struct ContentView: View {
                     ResultView(image: image, onBack: resetToHome)
                 } else {
                     HomeView(
-                        isRecording: recorder.isRecording,
                         pickedItem: $pickedItem,
-                        onStart: {
-                            recorder.startRecording()
-                            if let err = recorder.errorMessage {
-                                recorderAlertMessage = err
-                                showRecorderAlert = true
-                            }
-                        },
-                        onStop: {
-                            recorder.stopRecording { videoURL in
-                                guard let url = videoURL else {
-                                    showError(recorder.errorMessage ?? "录制失败，未获取到视频文件")
-                                    return
-                                }
-                                startProcessing(url)
-                            }
-                        },
                         onPickFiles: { showFileImporter = true }
                     )
                 }
             }
             .navigationBarHidden(true)
-            .alert("录制失败", isPresented: $showRecorderAlert) {
-                Button("确定", role: .cancel) {
-                    recorder.errorMessage = nil
-                }
-            } message: {
-                Text(recorderAlertMessage)
-            }
             .onChange(of: pickedItem) { item in
                 processPickedPhotosItem(item)
             }
@@ -109,7 +80,7 @@ struct ContentView: View {
                 let url = VideoImporter.writeTemporaryFile(data: data)
                 startProcessing(url)
             } catch {
-                showError("无法读取所选视频：\(error.localizedDescription)")
+                showError("无法读取所选视频：\\(error.localizedDescription)")
             }
         }
     }
@@ -129,14 +100,14 @@ struct ContentView: View {
                 let url = VideoImporter.writeTemporaryFile(data: data)
                 startProcessing(url)
             } catch {
-                showError("无法读取所选文件：\(error.localizedDescription)")
+                showError("无法读取所选文件：\\(error.localizedDescription)")
             }
         case .failure(let error):
-            showError("选择文件失败：\(error.localizedDescription)")
+            showError("选择文件失败：\\(error.localizedDescription)")
         }
     }
 
-    // MARK: - 视频拼接（录制与上传共用）
+    // MARK: - 视频拼接
 
     private func processVideo(url: URL) {
         DispatchQueue.global(qos: .userInitiated).async {
