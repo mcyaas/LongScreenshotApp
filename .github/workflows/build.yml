@@ -22,11 +22,16 @@ jobs:
       - name: 生成 Xcode 项目
         run: xcodegen generate
 
+      - name: 生成 App 图标
+        run: |
+          python3 -m pip install --quiet --user pillow
+          python3 scripts/gen_app_icon.py
+
       - name: 编译 App
         run: |
           xcodebuild build \
-            -project LongScreenshotApp.xcodeproj \
-            -scheme LongScreenshotApp \
+            -project ScreenLong.xcodeproj \
+            -scheme ScreenLong \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath DerivedData \
@@ -38,7 +43,7 @@ jobs:
       - name: 查找 .app
         id: find_app
         run: |
-          APP_PATH=$(find DerivedData -name "LongScreenshotApp.app" -type d | head -1)
+          APP_PATH=$(find DerivedData -name "ScreenLong.app" -type d | head -1)
           echo "app_path=$APP_PATH" >> $GITHUB_OUTPUT
           echo "Found: $APP_PATH"
 
@@ -47,7 +52,7 @@ jobs:
           APP="${{ steps.find_app.outputs.app_path }}"
           echo "=== App 路径: $APP ==="
           echo "=== 可执行文件 ==="
-          ls -lh "$APP/LongScreenshotApp" 2>/dev/null || ls -lh "$APP"/*.exe 2>/dev/null || echo "检查可执行文件..."
+          ls -lh "$APP/ScreenLong" 2>/dev/null || ls -lh "$APP"/*.exe 2>/dev/null || echo "检查可执行文件..."
           file "$APP"/* 2>/dev/null | head -5
           echo "=== Info.plist ==="
           plutil -p "$APP/Info.plist" 2>/dev/null | head -10
@@ -60,22 +65,24 @@ jobs:
           mkdir -p Payload
           cp -R "$APP" Payload/
           # 使用 ditto 避免 macOS 资源分叉问题
-          rm -f LongScreenshotApp.ipa
-          ditto -c -k --sequesterRsrc --keepParent Payload LongScreenshotApp.ipa
+          rm -f ScreenLong.ipa
+          ditto -c -k --sequesterRsrc --keepParent Payload ScreenLong.ipa
           rm -rf Payload
-          ls -lh LongScreenshotApp.ipa
+          ls -lh ScreenLong.ipa
 
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
         with:
-          name: LongScreenshotApp.ipa
-          path: LongScreenshotApp.ipa
+          name: ScreenLong.ipa
+          path: ScreenLong.ipa
 
       - name: 发布到 Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create v1.1 LongScreenshotApp.ipa \
-            --title "截长图 v1.1" \
+          # 清理旧版本遗留的附件
+          gh release delete-asset v1.1 LongScreenshotApp.ipa --yes || true
+          gh release create v1.1 ScreenLong.ipa \
+            --title "录屏长图 v1.1" \
             --notes "上传录屏生成长图版本。IPA 为未签名包，需用 AltStore / Sideloadly / SideStore 等工具自签安装。" \
-            --latest || gh release upload v1.1 LongScreenshotApp.ipa --clobber
+            --latest || gh release upload v1.1 ScreenLong.ipa --clobber
