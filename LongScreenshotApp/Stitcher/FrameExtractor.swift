@@ -5,17 +5,16 @@ import UIKit
 enum FrameExtractor {
 
     /// 从视频中按指定帧率提取 UIImage 数组
-    static func extract(from url: URL, fps: Int = 10) -> [UIImage] {
+    static func extract(from url: URL, fps: Int = 8) -> [UIImage] {
         let asset = AVAsset(url: url)
-        let durationSeconds: Double
 
-        // 使用现代 API 获取时长
+        // 异步加载时长
         let semaphore = DispatchSemaphore(value: 0)
         var loadedDuration: Double = 0
         Task {
             do {
-                let dur = try await asset.load(.duration)
-                loadedDuration = CMTimeGetSeconds(dur)
+                let duration = try await asset.load(.duration)
+                loadedDuration = CMTimeGetSeconds(duration)
             } catch {
                 loadedDuration = 0
             }
@@ -23,20 +22,23 @@ enum FrameExtractor {
         }
         semaphore.wait()
 
-        durationSeconds = loadedDuration
-        guard durationSeconds > 0 else {
+        guard loadedDuration > 0 else {
             print("[FrameExtractor] 无法获取视频时长")
             return []
         }
 
-        let totalFrames = Int(durationSeconds * Double(fps))
-        let interval = CMTime(value: Int64(1000 / fps), timescale: 1000)
+        let totalFrames = max(1, Int(loadedDuration * Double(fps)))
+        let interval = CMTime(value: Int64(1000 / max(1, fps)), timescale: 1000)
 
         var frames: [UIImage] = []
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
+
+        // 限制最大提取分辨率，降低长图拼接时的内存占用
+        let native = UIScreen.main.nativeBounds.size
+        generator.maximumSize = native
 
         var times: [NSValue] = []
         for i in 0..<totalFrames {
