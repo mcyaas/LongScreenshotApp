@@ -24,7 +24,9 @@ jobs:
 
       - name: 生成 App 图标
         run: |
-          python3 -m pip install --quiet --user pillow
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install --quiet pillow
           python3 scripts/gen_app_icon.py
 
       - name: 编译 App
