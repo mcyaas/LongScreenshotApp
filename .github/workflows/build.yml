@@ -24,10 +24,7 @@ jobs:
 
       - name: 生成 App 图标
         run: |
-          python3 -m venv .venv
-          . .venv/bin/activate
-          pip install --quiet pillow
-          python3 scripts/gen_app_icon.py
+          base64 -D -i scripts/AppIcon-1024.png.b64 -o LongScreenshotApp/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
 
       - name: 编译 App
         run: |
