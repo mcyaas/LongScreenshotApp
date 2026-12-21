@@ -19,11 +19,12 @@ targets:
       properties:
         CFBundleDevelopmentRegion: zh_CN
         CFBundleDisplayName: 截长图
+        CFBundleShortVersionString: "1.1"
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UILaunchScreen:
           UIColorName: AccentColor
-        NSPhotoLibraryUsageDescription: 需要访问相册以保存拼接后的长图
+        NSPhotoLibraryUsageDescription: 需要访问相册以选择录屏视频并保存拼接后的长图
         NSPhotoLibraryAddUsageDescription: 需要访问相册以保存拼接后的长图
