@@ -5,6 +5,9 @@ on:
     branches: [master]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-latest
@@ -62,8 +65,17 @@ jobs:
           rm -rf Payload
           ls -lh LongScreenshotApp.ipa
 
-      - name: 上传 .ipa
+      - name: 上传构建产物
         uses: actions/upload-artifact@v4
         with:
           name: LongScreenshotApp.ipa
           path: LongScreenshotApp.ipa
+
+      - name: 发布到 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v1.1 LongScreenshotApp.ipa \
+            --title "截长图 v1.1" \
+            --notes "上传录屏生成长图版本。IPA 为未签名包，需用 AltStore / Sideloadly / SideStore 等工具自签安装。" \
+            --latest || gh release upload v1.1 LongScreenshotApp.ipa --clobber
