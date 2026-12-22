@@ -79,13 +79,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # 清理旧版本遗留的附件
-          gh release delete-asset v1.1 ScreenLong.ipa --yes || true
-          gh release upload v1.1 ScreenLong.ipa --clobber \
-            || gh release create v1.1 ScreenLong.ipa \
-              --title "录屏长图 v1.1" \
+          VERSION=$(plutil -extract CFBundleShortVersionString raw LongScreenshotApp/Info.plist)
+          TAG="v${VERSION}"
+          # 每次发版递增 tag，不覆盖旧版本附件
+          gh release upload "$TAG" ScreenLong.ipa \
+            || gh release create "$TAG" ScreenLong.ipa \
+              --title "录屏长图 ${TAG}" \
               --notes "上传录屏生成长图版本。IPA 为未签名包，需用 AltStore / Sideloadly / SideStore 等工具自签安装。" \
               --latest
-          gh release edit v1.1 \
-            --title "录屏长图 v1.1" \
-            --notes "上传录屏生成长图版本。IPA 为未签名包，需用 AltStore / Sideloadly / SideStore 等工具自签安装。"
