@@ -67,8 +67,14 @@ class OverlapDetector {
     /// 候选重叠下限（比例）。位移上限 = 帧高 × (1 - 该比例)，收窄到慢滚合理范围。
     private let minOverlapRatio: Double = 0.70
 
+    /// 顶部固定栏裁除高度的安全上限（占帧高比例）；超出则判定检测不可靠，不裁固定栏。
+    private let fixedTopMaxRatio: CGFloat = 0.20
+
     /// 最近一次检测的逐对诊断样本
     private(set) var samples: [OverlapSample] = []
+
+    /// 后续帧顶部需裁除的固定栏高度（原始帧高点数）；0 表示不裁。
+    private(set) var fixedTopInset: CGFloat = 0
 
     /// 对全部帧序列计算重叠量
     func findAllOverlaps(in frames: [UIImage]) -> [CGFloat] {
@@ -85,6 +91,7 @@ class OverlapDetector {
 
         // 网格转换整体失败时，全部回退保守重叠
         guard grids.count > 1 else {
+            fixedTopInset = 0
             var overlaps: [CGFloat] = []
             for i in 0..<(frames.count - 1) {
                 let h = frames[i].size.height
@@ -97,6 +104,13 @@ class OverlapDetector {
         }
 
         let fixed = Self.fixedInsets(grids: grids)
+        let baseH = frames[0].size.height
+        let baseGridH = CGFloat(grids[0].height)
+        let topScale = baseGridH > 0 ? baseH / baseGridH : 1
+        var topInset = CGFloat(fixed.top) * topScale
+        if topInset > baseH * fixedTopMaxRatio { topInset = 0 }
+        fixedTopInset = topInset
+
         var overlaps: [CGFloat] = []
 
         for i in 0..<(grids.count - 1) {
@@ -154,7 +168,7 @@ class OverlapDetector {
             confText = String(format: "%.2f", avgConf)
         }
 
-        return "帧 \(frameCount)｜配对 \(samples.count)｜采纳 \(adopted)｜回退 \(fallbackCount)｜重叠 \(ratio)%｜ty \(tyRange)｜置信 \(confText)"
+        return "帧 \(frameCount)｜配对 \(samples.count)｜采纳 \(adopted)｜回退 \(fallbackCount)｜重叠 \(ratio)%｜ty \(tyRange)｜固定栏 \(Int(fixedTopInset))｜置信 \(confText)"
     }
 
     // MARK: - 单对匹配
@@ -202,24 +216,28 @@ class OverlapDetector {
         return (CGFloat(gh) * fallbackOverlapRatio, CGFloat(confidence), true)
     }
 
-    /// 相邻帧差分识别静止的顶部/底部固定栏（状态栏、导航栏、表头）
+    /// 相邻帧差分识别静止的顶部/底部固定栏（状态栏、导航栏、表头）。
+    /// 容忍局部动态元素：状态栏时间、电量图标会在个别列跳动，只要绝大多数列保持静止即判为固定栏。
     private static func fixedInsets(grids: [GrayGrid]) -> (top: Int, bottom: Int) {
         guard grids.count > 1, let first = grids.first else { return (0, 0) }
         let others = grids.dropFirst()
         let marginX = max(2, first.width / 8)
+        // 单列灰度差小于该值视为静止；静止列占比达到该比例即整行判固定。
+        let staticTol = 20
+        let staticRatio: Double = 0.70
 
         func rowFixed(_ row: Int) -> Bool {
             others.allSatisfy { g in
-                var diffs: [Int] = []
+                var staticCols = 0
+                var total = 0
                 for x in marginX..<(first.width - marginX) {
                     let av = Int(first.gray[row * first.width + x])
                     let bv = Int(g.gray[row * g.width + x])
-                    diffs.append(abs(av - bv))
+                    total += 1
+                    if abs(av - bv) < staticTol { staticCols += 1 }
                 }
-                diffs.sort()
-                let n = max(1, diffs.count * 4 / 5)
-                let mean = diffs.prefix(n).reduce(0, +) / n
-                return Double(mean) / 255.0 < 0.012
+                guard total > 0 else { return false }
+                return Double(staticCols) / Double(total) >= staticRatio
             }
         }
 
