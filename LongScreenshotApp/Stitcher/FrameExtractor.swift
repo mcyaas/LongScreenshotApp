@@ -6,11 +6,9 @@ enum FrameExtractor {
 
     /// 单次提取的最大帧数，超出后按时间间隔抽样，控制内存占用
     static let maxFrameCount = 120
-    /// 帧画面长边上限（像素），超过则等比缩小
-    static let maxLongSide: CGFloat = 1280
 
     /// 从视频中按指定帧率提取 UIImage 数组
-    static func extract(from url: URL, fps: Int = 8) -> [UIImage] {
+    static func extract(from url: URL, fps: Int = 4) -> [UIImage] {
         let asset = AVAsset(url: url)
 
         // 异步加载时长
@@ -41,13 +39,13 @@ enum FrameExtractor {
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
 
-        // 限制最大提取分辨率，降低长图拼接时的内存占用
+        // 帧宽保底 1080px：按原生比例缩到宽 1080，匹配阶段使用内部降采样小图，
+        // 保证最终长图宽度不低于 1080px，同时控制帧内存占用。
         let native = UIScreen.main.nativeBounds.size
-        let nativeLongSide = max(native.width, native.height)
-        if nativeLongSide > Self.maxLongSide {
-            let scale = Self.maxLongSide / nativeLongSide
-            generator.maximumSize = CGSize(width: native.width * scale,
-                                           height: native.height * scale)
+        let minWidth: CGFloat = 1080
+        if native.width > minWidth {
+            let scale = minWidth / native.width
+            generator.maximumSize = CGSize(width: minWidth, height: native.height * scale)
         } else {
             generator.maximumSize = native
         }
