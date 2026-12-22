@@ -60,6 +60,13 @@ class OverlapDetector {
     /// 最优与次优结果所需的最小误差分离度，避免在重复结构里误配
     private let minSeparation: Double = 0.12
 
+    /// 匹配不可信时的回退重叠比例（位移 = 帧高 × (1 - 该比例)）。
+    /// 真机反推慢滚相邻帧位移仅百来像素；回退按小位移估，避免半帧重复堆叠。
+    private let fallbackOverlapRatio: CGFloat = 0.88
+
+    /// 候选重叠下限（比例）。位移上限 = 帧高 × (1 - 该比例)，收窄到慢滚合理范围。
+    private let minOverlapRatio: Double = 0.70
+
     /// 最近一次检测的逐对诊断样本
     private(set) var samples: [OverlapSample] = []
 
@@ -81,10 +88,10 @@ class OverlapDetector {
             var overlaps: [CGFloat] = []
             for i in 0..<(frames.count - 1) {
                 let h = frames[i].size.height
-                overlaps.append(h * 0.5)
+                overlaps.append(h * fallbackOverlapRatio)
                 samples.append(OverlapSample(
                     index: i, frameHeight: h, ty: nil, confidence: nil,
-                    overlap: h * 0.5, usedFallback: true))
+                    overlap: h * fallbackOverlapRatio, usedFallback: true))
             }
             return overlaps
         }
@@ -156,11 +163,11 @@ class OverlapDetector {
         -> (overlap: CGFloat, confidence: CGFloat?, usedFallback: Bool) {
 
         let gh = upper.height
-        let minOverlap = max(24, Int(Double(gh) * 0.15))
+        let minOverlap = max(24, Int(Double(gh) * minOverlapRatio))
         let maxOverlap = gh - topFixed - bottomFixed - 4
 
         guard maxOverlap > minOverlap else {
-            return (CGFloat(gh) * 0.5, nil, true)
+            return (CGFloat(gh) * fallbackOverlapRatio, nil, true)
         }
 
         var scores: [(overlap: Int, err: Double)] = []
@@ -170,7 +177,7 @@ class OverlapDetector {
             scores.append((ov, err))
         }
         guard var best = scores.min(by: { $0.err < $1.err }) else {
-            return (CGFloat(gh) * 0.5, nil, true)
+            return (CGFloat(gh) * fallbackOverlapRatio, nil, true)
         }
 
         // 局部精修：在最优位置附近 ±6 行内复核
@@ -192,7 +199,7 @@ class OverlapDetector {
         if reliable {
             return (CGFloat(best.overlap), CGFloat(confidence), false)
         }
-        return (CGFloat(gh) * 0.5, CGFloat(confidence), true)
+        return (CGFloat(gh) * fallbackOverlapRatio, CGFloat(confidence), true)
     }
 
     /// 相邻帧差分识别静止的顶部/底部固定栏（状态栏、导航栏、表头）
