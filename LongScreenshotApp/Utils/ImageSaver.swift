@@ -1,8 +1,11 @@
-﻿import UIKit
+import UIKit
 import Photos
 
 /// 图片保存到相册
 enum ImageSaver {
+    /// 强引用持有完成回调代理，避免局部对象在保存回调前被释放
+    /// 仅在主线程读写，避免并发竞态
+    private static var retainedProxies = Set<ImageSaverProxy>()
 
     /// 保存 UIImage 到相册
     /// - Parameters:
@@ -11,20 +14,27 @@ enum ImageSaver {
     static func save(image: UIImage, completion: @escaping (Bool) -> Void) {
         // 请求相册权限
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
-            guard status == .authorized || status == .limited else {
-                DispatchQueue.main.async { completion(false) }
-                return
-            }
+            DispatchQueue.main.async {
+                guard status == .authorized || status == .limited else {
+                    completion(false)
+                    return
+                }
 
-            // UIImageWriteToSavedPhotosAlbum 需要 target-action 回调
-            let saver = ImageSaverProxy()
-            saver.completion = completion
-            UIImageWriteToSavedPhotosAlbum(
-                image,
-                saver,
-                #selector(ImageSaverProxy.image(_:didFinishSavingWithError:contextInfo:)),
-                nil
-            )
+                // UIImageWriteToSavedPhotosAlbum 需要 target-action 回调
+                let saver = ImageSaverProxy()
+                saver.completion = { success in
+                    retainedProxies.remove(saver)
+                    completion(success)
+                }
+                retainedProxies.insert(saver)
+
+                UIImageWriteToSavedPhotosAlbum(
+                    image,
+                    saver,
+                    #selector(ImageSaverProxy.image(_:didFinishSavingWithError:contextInfo:)),
+                    nil
+                )
+            }
         }
     }
 }
@@ -34,9 +44,7 @@ private class ImageSaverProxy: NSObject {
     var completion: ((Bool) -> Void)?
 
     @objc func image(_ image: UIImage, didFinishSavingWithError error: Error?, contextInfo: UnsafeRawPointer?) {
-        DispatchQueue.main.async {
-            self.completion?(error == nil)
-            self.completion = nil
-        }
+        completion?(error == nil)
+        completion = nil
     }
 }

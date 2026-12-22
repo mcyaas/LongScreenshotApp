@@ -6,6 +6,7 @@ struct ResultView: View {
     let onBack: () -> Void
 
     @State private var showSavedAlert = false
+    @State private var showSaveFailedAlert = false
 
     private var dimensionText: String {
         let width = Int(image.size.width * image.scale)
@@ -30,11 +31,10 @@ struct ResultView: View {
 
                 Spacer()
 
-                Button(action: share) {
-                    Image(systemName: "square.and.arrow.up.circle.fill")
-                        .font(.title2)
-                        .foregroundColor(.blue)
-                }
+                // 占位保持标题居中
+                Image(systemName: "xmark.circle.fill")
+                    .font(.title2)
+                    .foregroundColor(.clear)
             }
             .padding()
 
@@ -86,11 +86,20 @@ struct ResultView: View {
         } message: {
             Text("长图已保存到相册")
         }
+        .alert("保存失败", isPresented: $showSaveFailedAlert) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text("请检查相册权限后重试")
+        }
     }
 
     private func saveToPhotos() {
         ImageSaver.save(image: image) { success in
-            if success { showSavedAlert = true }
+            if success {
+                showSavedAlert = true
+            } else {
+                showSaveFailedAlert = true
+            }
         }
     }
 

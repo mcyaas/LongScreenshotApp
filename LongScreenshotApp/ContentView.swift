@@ -91,16 +91,21 @@ struct ContentView: View {
         switch result {
         case .success(let urls):
             guard let source = urls.first else { return }
-            let accessing = source.startAccessingSecurityScopedResource()
-            defer {
-                if accessing { source.stopAccessingSecurityScopedResource() }
-            }
-            do {
-                let data = try Data(contentsOf: source)
-                let url = VideoImporter.writeTemporaryFile(data: data)
-                startProcessing(url)
-            } catch {
-                showError("无法读取所选文件：" + error.localizedDescription)
+            // 大文件读取放到后台队列，避免阻塞主线程
+            DispatchQueue.global(qos: .userInitiated).async {
+                let accessing = source.startAccessingSecurityScopedResource()
+                defer {
+                    if accessing { source.stopAccessingSecurityScopedResource() }
+                }
+                do {
+                    let data = try Data(contentsOf: source)
+                    let url = VideoImporter.writeTemporaryFile(data: data)
+                    DispatchQueue.main.async { startProcessing(url) }
+                } catch {
+                    DispatchQueue.main.async {
+                        showError("无法读取所选文件：" + error.localizedDescription)
+                    }
+                }
             }
         case .failure(let error):
             showError("选择文件失败：" + error.localizedDescription)
@@ -111,6 +116,9 @@ struct ContentView: View {
 
     private func processVideo(url: URL) {
         DispatchQueue.global(qos: .userInitiated).async {
+            // 无论成功失败，退出前清理临时文件
+            defer { try? FileManager.default.removeItem(at: url) }
+
             // Step 1: 提取帧 (0% -> 25%)
             DispatchQueue.main.async { processingProgress = 0.05 }
             let frames = FrameExtractor.extract(from: url, fps: 8)
@@ -133,7 +141,6 @@ struct ContentView: View {
 
             // Step 4: 完成 (85% -> 100%)
             DispatchQueue.main.async { processingProgress = 0.9 }
-            try? FileManager.default.removeItem(at: url)
 
             DispatchQueue.main.async {
                 if let finalImage = result {

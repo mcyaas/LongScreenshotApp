@@ -8,8 +8,8 @@ class ImageStitcher {
         guard !frames.isEmpty else { return nil }
         if frames.count == 1 { return frames[0] }
 
-        // 统一以第一帧宽度为画布宽度
-        let width = frames[0].size.width
+        // 画布宽度取所有帧的最大宽度，避免较宽的帧左侧被裁出画布
+        let width = frames.map { $0.size.width }.max() ?? frames[0].size.width
         var totalHeight: CGFloat = frames[0].size.height
         for i in 0..<(frames.count - 1) {
             let overlap = min(overlaps[i], frames[i + 1].size.height)
