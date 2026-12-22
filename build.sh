@@ -10,6 +10,14 @@ CONFIGURATION="Release"
 
 echo "=== 创建 Xcode 项目 ==="
 
+# 从 base64 解码 App 图标（仓库不提交 PNG）
+ICON_SRC="scripts/AppIcon-1024.png.b64"
+ICON_DST="LongScreenshotApp/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+if [ -f "$ICON_SRC" ] && [ ! -f "$ICON_DST" ]; then
+    echo "解码 App 图标..."
+    base64 -D -i "$ICON_SRC" -o "$ICON_DST"
+fi
+
 # 使用 xcodegen 生成 xcodeproj（需要安装 xcodegen）
 if command -v xcodegen &> /dev/null; then
     echo "使用 XcodeGen 生成项目..."

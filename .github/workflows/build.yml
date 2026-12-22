@@ -80,7 +80,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # 清理旧版本遗留的附件
-          gh release delete-asset v1.1 LongScreenshotApp.ipa --yes || true
+          gh release delete-asset v1.1 ScreenLong.ipa --yes || true
           gh release upload v1.1 ScreenLong.ipa --clobber \
             || gh release create v1.1 ScreenLong.ipa \
               --title "录屏长图 v1.1" \
