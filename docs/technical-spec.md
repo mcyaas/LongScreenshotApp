@@ -6,8 +6,8 @@
 |------|------|------|
 | 语言 | Swift 5.9+ | iOS 原生语言 |
 | UI 框架 | SwiftUI | 现代化、声明式、响应式 |
-| 录屏 | ReplayKit (RPScreenRecorder) | 唯一合法的 iOS 录屏 API |
-| 视频处理 | AVFoundation (AVAssetReader) | 高效逐帧读取 |
+| 视频选择 | PhotosUI (PhotosPicker)、UIDocumentPicker | 相册与文件 App 选视频 |
+| 视频处理 | AVFoundation (AVAssetImageGenerator) | 按时间点同步提取帧 |
 | 重叠检测 | Vision (VNTranslationalImageRegistration) | 系统级图像配准 |
 | 图像合成 | CoreGraphics (UIGraphicsImageRenderer) | GPU 加速绘制 |
 | 项目生成 | XcodeGen (project.yml) | 跨平台项目配置 |
@@ -19,11 +19,11 @@
 用户操作
     │
     ▼
-HomeView ──start──► RPScreenRecorder ──stop──► 视频文件 (.mp4)
+HomeView ──选择视频──► 相册 / 文件 App ──► 视频文件 (.mp4)
                                                      │
                                                      ▼
                                               FrameExtractor
-                                              (AVAssetReader)
+                                              (AVAssetImageGenerator)
                                                      │
                                                      ▼
                                               [UIImage] 帧序列
@@ -49,12 +49,12 @@ HomeView ──start──► RPScreenRecorder ──stop──► 视频文件 
 ## 数据流
 
 ```
-RPScreenRecorder → .mp4 → AVAssetReader → [CGImage] → Vision 配准
+系统录屏 → .mp4 → AVAssetImageGenerator → [CGImage] → Vision 配准
 → 重叠偏移量 → CoreGraphics 逐帧绘制 → UIImage 长图 → Photos.app
 ```
 
 ## 配置
 
 - project.yml 使用 XcodeGen 格式
-- Info.plist 包含 ReplayKit + PhotoLibrary 权限描述
-- 最低部署目标 iOS 15.0
+- Info.plist 包含相册选择与相册写入权限描述
+- 最低部署目标 iOS 16.0
