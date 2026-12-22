@@ -5,6 +5,11 @@ on:
     branches: [master]
   workflow_dispatch:
 
+# 同一 workflow 串行排队，避免多轮并发竞争同一 Release tag
+concurrency:
+  group: build-ios
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -81,9 +86,12 @@ jobs:
         run: |
           VERSION=$(plutil -extract CFBundleShortVersionString raw LongScreenshotApp/Info.plist)
           TAG="v${VERSION}"
-          # 每次发版递增 tag，不覆盖旧版本附件
-          gh release upload "$TAG" ScreenLong.ipa \
-            || gh release create "$TAG" ScreenLong.ipa \
+          # 已存在则覆盖同名附件；不存在则新建 Release
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" ScreenLong.ipa --clobber
+          else
+            gh release create "$TAG" ScreenLong.ipa \
               --title "录屏长图 ${TAG}" \
               --notes "上传录屏生成长图版本。IPA 为未签名包，需用 AltStore / Sideloadly / SideStore 等工具自签安装。" \
               --latest
+          fi
