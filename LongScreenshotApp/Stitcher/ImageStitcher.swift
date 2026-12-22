@@ -46,7 +46,7 @@ class ImageStitcher {
             }
         }
 
-        let trimmed = trimBlackBorders(result)
+        guard let trimmed = trimBlackBorders(result) else { return result }
         return ImageResizer.scaledIfNeeded(trimmed)
     }
 
