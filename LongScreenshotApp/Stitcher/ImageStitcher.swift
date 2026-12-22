@@ -18,9 +18,15 @@ class ImageStitcher {
 
         // 画布超高时整体等比压缩，避免超长位图造成内存压力，或写入相册、分享时失败
         let maxLongSide = ImageResizer.maxLongSide
+        let minWidth = ImageResizer.minOutputWidth
         let scale = totalHeight > 0 ? min(1, maxLongSide / totalHeight) : 1
-        let canvasWidth = width * scale
-        let canvasHeight = totalHeight * scale
+        var canvasWidth = width * scale
+        var canvasHeight = totalHeight * scale
+        // 宽度保底：压缩后宽度跌破下限，则宽度拉回下限，高度按比例还原
+        if canvasWidth < minWidth, width > 0 {
+            canvasWidth = minWidth
+            canvasHeight = totalHeight * (minWidth / width)
+        }
 
         let format = UIGraphicsImageRendererFormat()
         format.scale = frames[0].scale
