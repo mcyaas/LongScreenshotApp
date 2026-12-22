@@ -149,7 +149,7 @@ struct ContentView: View {
 
             // Step 1: 提取帧 (0% -> 25%)
             DispatchQueue.main.async { processingProgress = 0.05 }
-            let frames = FrameExtractor.extract(from: url, fps: 8)
+            let frames = FrameExtractor.extract(from: url, fps: 4)
             guard !frames.isEmpty else {
                 DispatchQueue.main.async {
                     processingError = "未能从视频中提取到有效帧"
