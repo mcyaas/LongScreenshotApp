@@ -5,6 +5,8 @@ struct ResultView: View {
     let image: UIImage
     let onBack: () -> Void
     var diagnosticText: String? = nil
+    var debugFrameLabel: String? = nil
+    var onExportFrames: (() -> Void)? = nil
 
     @State private var showSavedAlert = false
     @State private var showSaveFailedAlert = false
@@ -61,6 +63,18 @@ struct ResultView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
                     .padding(.top, 2)
+            }
+
+            // 调试：导出本次采样帧
+            if debugFrameLabel != nil {
+                Button {
+                    onExportFrames?()
+                } label: {
+                    Text("导出采样帧")
+                        .font(.caption2)
+                        .foregroundColor(.blue)
+                        .padding(.top, 4)
+                }
             }
 
             // 底部操作栏

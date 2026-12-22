@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var processingError: String?
     @State private var resultImage: UIImage?
     @State private var diagnosticText: String?
+    @State private var debugFrameLabel: String?
 
     // 从相册选择的视频（PhotosPicker）
     @State private var pickedItem: PhotosPickerItem?
@@ -24,7 +25,13 @@ struct ContentView: View {
                             if processingError != nil { resetToHome() }
                         }
                 } else if let image = resultImage {
-                    ResultView(image: image, onBack: resetToHome, diagnosticText: diagnosticText)
+                    ResultView(
+                        image: image,
+                        onBack: resetToHome,
+                        diagnosticText: diagnosticText,
+                        debugFrameLabel: debugFrameLabel,
+                        onExportFrames: exportDebugFrames
+                    )
                 } else {
                     HomeView(
                         pickedItem: $pickedItem,
@@ -55,6 +62,7 @@ struct ContentView: View {
         processingError = nil
         resultImage = nil
         diagnosticText = nil
+        debugFrameLabel = nil
         pickedItem = nil
     }
 
@@ -119,6 +127,19 @@ struct ContentView: View {
         }
     }
 
+    // MARK: - 调试帧导出
+
+    private func exportDebugFrames() {
+        guard let label = debugFrameLabel else { return }
+        let urls = DebugFrameStore.frameURLs(label: label)
+        guard !urls.isEmpty else { return }
+        guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              let root = windowScene.windows.first?.rootViewController else { return }
+        let activityVC = UIActivityViewController(activityItems: urls, applicationActivities: nil)
+        activityVC.popoverPresentationController?.sourceView = root.view
+        root.present(activityVC, animated: true)
+    }
+
     // MARK: - 视频拼接
 
     private func processVideo(url: URL) {
@@ -135,6 +156,10 @@ struct ContentView: View {
                 }
                 return
             }
+
+            // 调试：落盘本次采样帧，供导出原始帧离线分析
+            let frameLabel = DebugFrameStore.save(frames: frames)
+            DebugFrameStore.clear(except: frameLabel)
 
             // Step 2: 检测重叠 (25% -> 50%)
             DispatchQueue.main.async { processingProgress = 0.3 }
@@ -154,6 +179,7 @@ struct ContentView: View {
                 if let finalImage = result {
                     HistoryStore.add(image: finalImage, sourceName: summary)
                     diagnosticText = summary
+                    debugFrameLabel = frameLabel
                     isProcessing = false
                     resultImage = finalImage
                 } else {
