@@ -1,7 +1,7 @@
 import UIKit
 
 /// 一条历史长图记录
-struct HistoryRecord: Codable, Identifiable {
+struct HistoryRecord: Codable, Identifiable, Hashable {
     let id: String
     let createdAt: Date
     let width: Int

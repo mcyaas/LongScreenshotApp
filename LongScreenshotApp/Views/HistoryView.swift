@@ -4,6 +4,7 @@ import SwiftUI
 struct HistoryView: View {
     @State private var records: [HistoryRecord] = HistoryStore.loadRecords()
     @State private var selected: HistoryRecord?
+    @State private var showSelected = false
 
     var body: some View {
         List {
@@ -13,6 +14,7 @@ struct HistoryView: View {
                 ForEach(records) { record in
                     Button {
                         selected = record
+                        showSelected = true
                     } label: {
                         HistoryRow(record: record)
                     }
@@ -27,9 +29,9 @@ struct HistoryView: View {
             }
         }
         .navigationTitle("历史长图")
-        .navigationDestination(item: $selected) { record in
-            if let image = HistoryStore.image(for: record) {
-                ResultView(image: image, onBack: { selected = nil })
+        .navigationDestination(isPresented: $showSelected) {
+            if let record = selected, let image = HistoryStore.image(for: record) {
+                ResultView(image: image, onBack: { showSelected = false })
             } else {
                 Text("图片已缺失")
                     .foregroundColor(.secondary)
