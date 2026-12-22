@@ -7,7 +7,7 @@ class OverlapDetector {
     /// 检测相邻两帧在垂直方向的重叠像素数
     func findOverlap(top topImage: UIImage, bottom bottomImage: UIImage) -> CGFloat {
         guard let topCG = topImage.cgImage, let bottomCG = bottomImage.cgImage else {
-            return 0
+            return pixelBasedOverlap(top: topImage, bottom: bottomImage)
         }
 
         // 截取 top 底部 60% 和 bottom 顶部 60% 做特征匹配
@@ -16,8 +16,7 @@ class OverlapDetector {
             return pixelBasedOverlap(top: topImage, bottom: bottomImage)
         }
 
-        // VNTranslationalImageRegistrationRequest 在 iOS 16 上仍可用（仅弃用未移除），
-        // 现代 API VNGenerateTranslationalImageRegistrationRequest 的 target 类型待确认
+        // VNTranslationalImageRegistrationRequest 在 iOS 16 上仍可用（仅弃用未移除）
         let request = VNTranslationalImageRegistrationRequest(
             targetedCGImage: topBottom,
             orientation: .up
@@ -28,15 +27,18 @@ class OverlapDetector {
             try handler.perform([request])
             if let result = request.results?.first {
                 // alignmentTransform.ty 为目标图像相对于参考图像的 Y 轴偏移
-                // 目标(topBottom)在参考(bottomTop)中向上偏移 => 负值, 取绝对值即为重叠量
                 let overlap = -result.alignmentTransform.ty
-                return max(0, min(overlap, CGFloat(topCG.height) * 0.6))
+                // 仅在得到正偏移时采纳配准结果；否则回退保守估算
+                if overlap > 0 {
+                    return max(0, min(overlap, CGFloat(topCG.height) * 0.6))
+                }
             }
         } catch {
             return pixelBasedOverlap(top: topImage, bottom: bottomImage)
         }
 
-        return 0
+        // 配准无结果或偏移非正：回退到按帧高比例的保守重叠，避免重叠为 0 导致画布被拉长
+        return pixelBasedOverlap(top: topImage, bottom: bottomImage)
     }
 
     /// 对全部帧序列计算重叠量

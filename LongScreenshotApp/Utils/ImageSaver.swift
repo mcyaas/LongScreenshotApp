@@ -20,6 +20,9 @@ enum ImageSaver {
                     return
                 }
 
+                // 超大图先缩到安全尺寸，避免写入相册失败
+                let scaled = ImageResizer.scaledIfNeeded(image)
+
                 // UIImageWriteToSavedPhotosAlbum 需要 target-action 回调
                 let saver = ImageSaverProxy()
                 saver.completion = { success in
@@ -29,7 +32,7 @@ enum ImageSaver {
                 retainedProxies.insert(saver)
 
                 UIImageWriteToSavedPhotosAlbum(
-                    image,
+                    scaled,
                     saver,
                     #selector(ImageSaverProxy.image(_:didFinishSavingWithError:contextInfo:)),
                     nil

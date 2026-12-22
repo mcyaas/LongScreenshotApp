@@ -16,10 +16,16 @@ class ImageStitcher {
             totalHeight += frames[i + 1].size.height - overlap
         }
 
+        // 画布超高时整体等比压缩，避免超长位图造成内存压力，或写入相册、分享时失败
+        let maxLongSide = ImageResizer.maxLongSide
+        let scale = totalHeight > 0 ? min(1, maxLongSide / totalHeight) : 1
+        let canvasWidth = width * scale
+        let canvasHeight = totalHeight * scale
+
         let format = UIGraphicsImageRendererFormat()
         format.scale = frames[0].scale
         let renderer = UIGraphicsImageRenderer(
-            size: CGSize(width: width, height: totalHeight),
+            size: CGSize(width: canvasWidth, height: canvasHeight),
             format: format
         )
 
@@ -27,19 +33,21 @@ class ImageStitcher {
             var currentY: CGFloat = 0
             for i in 0..<frames.count {
                 let frame = frames[i]
-                let frameHeight = frame.size.height
+                let frameWidth = frame.size.width * scale
+                let frameHeight = frame.size.height * scale
                 // 帧宽不一致时水平居中
-                let frameX = (width - frame.size.width) / 2
-                frame.draw(in: CGRect(x: frameX, y: currentY, width: frame.size.width, height: frameHeight))
+                let frameX = (canvasWidth - frameWidth) / 2
+                frame.draw(in: CGRect(x: frameX, y: currentY, width: frameWidth, height: frameHeight))
 
                 if i < frames.count - 1 {
                     let overlap = min(overlaps[i], frames[i + 1].size.height)
-                    currentY += frameHeight - overlap
+                    currentY += (frame.size.height - overlap) * scale
                 }
             }
         }
 
-        return trimBlackBorders(result)
+        let trimmed = trimBlackBorders(result)
+        return ImageResizer.scaledIfNeeded(trimmed)
     }
 
     // MARK: - 黑边裁剪

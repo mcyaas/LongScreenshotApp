@@ -89,7 +89,7 @@ struct ResultView: View {
         .alert("保存失败", isPresented: $showSaveFailedAlert) {
             Button("好", role: .cancel) {}
         } message: {
-            Text("请检查相册权限后重试")
+            Text("图片可能过大，或相册权限不足，请重试")
         }
     }
 
@@ -106,7 +106,14 @@ struct ResultView: View {
     private func share() {
         guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
               let root = windowScene.windows.first?.rootViewController else { return }
-        let items: [Any] = [image]
+        let scaled = ImageResizer.scaledIfNeeded(image)
+        // 传图片 Data，避免裸位图过大导致分享扩展崩溃
+        let items: [Any]
+        if let data = scaled.pngData() {
+            items = [data]
+        } else {
+            items = [scaled]
+        }
         let activityVC = UIActivityViewController(activityItems: items, applicationActivities: nil)
         activityVC.popoverPresentationController?.sourceView = root.view
         root.present(activityVC, animated: true)
