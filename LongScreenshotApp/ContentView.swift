@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var processingProgress: Double = 0
     @State private var processingError: String?
     @State private var resultImage: UIImage?
+    @State private var diagnosticText: String?
 
     // 从相册选择的视频（PhotosPicker）
     @State private var pickedItem: PhotosPickerItem?
@@ -23,7 +24,7 @@ struct ContentView: View {
                             if processingError != nil { resetToHome() }
                         }
                 } else if let image = resultImage {
-                    ResultView(image: image, onBack: resetToHome)
+                    ResultView(image: image, onBack: resetToHome, diagnosticText: diagnosticText)
                 } else {
                     HomeView(
                         pickedItem: $pickedItem,
@@ -53,6 +54,7 @@ struct ContentView: View {
         processingProgress = 0
         processingError = nil
         resultImage = nil
+        diagnosticText = nil
         pickedItem = nil
     }
 
@@ -138,6 +140,7 @@ struct ContentView: View {
             DispatchQueue.main.async { processingProgress = 0.3 }
             let detector = OverlapDetector()
             let overlaps = detector.findAllOverlaps(in: frames)
+            let summary = detector.diagnosticSummary(frameCount: frames.count)
 
             // Step 3: 拼接 (50% -> 85%)
             DispatchQueue.main.async { processingProgress = 0.55 }
@@ -149,7 +152,8 @@ struct ContentView: View {
 
             DispatchQueue.main.async {
                 if let finalImage = result {
-                    HistoryStore.add(image: finalImage, sourceName: nil)
+                    HistoryStore.add(image: finalImage, sourceName: summary)
+                    diagnosticText = summary
                     isProcessing = false
                     resultImage = finalImage
                 } else {

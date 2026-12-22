@@ -4,6 +4,7 @@ import SwiftUI
 struct ResultView: View {
     let image: UIImage
     let onBack: () -> Void
+    var diagnosticText: String? = nil
 
     @State private var showSavedAlert = false
     @State private var showSaveFailedAlert = false
@@ -51,6 +52,16 @@ struct ResultView: View {
                 .font(.caption)
                 .foregroundColor(.secondary)
                 .padding(.top, 8)
+
+            // 配准诊断摘要（调试用）
+            if let diagnosticText {
+                Text(diagnosticText)
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 2)
+            }
 
             // 底部操作栏
             HStack(spacing: 40) {
