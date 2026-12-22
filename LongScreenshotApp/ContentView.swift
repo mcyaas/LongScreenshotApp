@@ -170,7 +170,7 @@ struct ContentView: View {
             // Step 3: 拼接 (50% -> 85%)
             DispatchQueue.main.async { processingProgress = 0.55 }
             let stitcher = ImageStitcher()
-            let result = stitcher.stitch(frames: frames, overlaps: overlaps)
+            let result = stitcher.stitch(frames: frames, overlaps: overlaps, fixedTop: detector.fixedTopInset)
 
             // Step 4: 完成 (85% -> 100%)
             DispatchQueue.main.async { processingProgress = 0.9 }
