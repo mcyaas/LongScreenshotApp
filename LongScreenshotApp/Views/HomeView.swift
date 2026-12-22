@@ -4,6 +4,7 @@ import PhotosUI
 struct HomeView: View {
     @Binding var pickedItem: PhotosPickerItem?
     let onPickFiles: () -> Void
+    let onShowHistory: () -> Void
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
@@ -57,6 +58,15 @@ struct HomeView: View {
                             style: .secondary
                         )
                     }
+
+                    Button(action: onShowHistory) {
+                        PickerButton(
+                            icon: "clock.arrow.circlepath",
+                            title: "历史长图",
+                            subtitle: "查看之前拼接保存的长图",
+                            style: .secondary
+                        )
+                    }
                 }
                 .padding(.horizontal, 24)
 
@@ -64,6 +74,7 @@ struct HomeView: View {
             }
             .frame(maxWidth: .infinity)
         }
+        .navigationBarHidden(true)
         .background(Color(.systemGroupedBackground))
     }
 }

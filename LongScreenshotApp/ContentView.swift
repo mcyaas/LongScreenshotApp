@@ -11,6 +11,8 @@ struct ContentView: View {
     @State private var pickedItem: PhotosPickerItem?
     // 从「文件」App 选择的视频
     @State private var showFileImporter = false
+    // 历史长图页
+    @State private var showHistory = false
 
     var body: some View {
         NavigationStack {
@@ -25,11 +27,14 @@ struct ContentView: View {
                 } else {
                     HomeView(
                         pickedItem: $pickedItem,
-                        onPickFiles: { showFileImporter = true }
+                        onPickFiles: { showFileImporter = true },
+                        onShowHistory: { showHistory = true }
                     )
                 }
             }
-            .navigationBarHidden(true)
+            .navigationDestination(isPresented: $showHistory) {
+                HistoryView()
+            }
             .onChange(of: pickedItem) { item in
                 processPickedPhotosItem(item)
             }
@@ -144,6 +149,7 @@ struct ContentView: View {
 
             DispatchQueue.main.async {
                 if let finalImage = result {
+                    HistoryStore.add(image: finalImage, sourceName: nil)
                     isProcessing = false
                     resultImage = finalImage
                 } else {

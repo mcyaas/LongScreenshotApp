@@ -55,6 +55,7 @@ struct ProcessingView: View {
 
             Spacer()
         }
+        .navigationBarHidden(true)
     }
 
     private func stepText(for progress: Double) -> String {

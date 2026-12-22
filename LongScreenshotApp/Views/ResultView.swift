@@ -81,6 +81,7 @@ struct ResultView: View {
             .padding()
             .background(.regularMaterial)
         }
+        .navigationBarHidden(true)
         .alert("已保存", isPresented: $showSavedAlert) {
             Button("好", role: .cancel) {}
         } message: {
