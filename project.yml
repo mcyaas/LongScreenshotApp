@@ -19,7 +19,7 @@ targets:
       properties:
         CFBundleDevelopmentRegion: zh_CN
         CFBundleDisplayName: 录屏长图
-        CFBundleShortVersionString: "1.7"
+        CFBundleShortVersionString: "1.8"
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIApplicationSceneManifest:

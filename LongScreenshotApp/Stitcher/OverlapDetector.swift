@@ -70,6 +70,10 @@ class OverlapDetector {
     /// 顶部固定栏裁除高度的安全上限（占帧高比例）；超出则判定检测不可靠，不裁固定栏。
     private let fixedTopMaxRatio: CGFloat = 0.20
 
+    /// 整帧平均灰度差低于该值判为静止帧（位移 0），不跑重叠匹配。
+    /// 离线标定：静止帧整帧 MAE ≤0.002，活动帧 ≥0.011（微信、懂车帝两批样本）。
+    private let staticFrameMae: Double = 0.005
+
     /// 最近一次检测的逐对诊断样本
     private(set) var samples: [OverlapSample] = []
 
@@ -118,12 +122,18 @@ class OverlapDetector {
             let gridH = CGFloat(grids[i].height)
             let heightScale = gridH > 0 ? frameH / gridH : 1
 
-            let result = match(
-                upper: grids[i],
-                lower: grids[i + 1],
-                topFixed: fixed.top,
-                bottomFixed: fixed.bottom
-            )
+            let result: (overlap: CGFloat, confidence: CGFloat?, usedFallback: Bool)
+            // 静止帧：两帧内容重合，位移 0，整帧重叠，不跑重叠搜索
+            if Self.wholeFrameMae(grids[i], grids[i + 1]) < staticFrameMae {
+                result = (gridH, 1.0, false)
+            } else {
+                result = match(
+                    upper: grids[i],
+                    lower: grids[i + 1],
+                    topFixed: fixed.top,
+                    bottomFixed: fixed.bottom
+                )
+            }
 
             // 网格域重叠换算回原始帧高像素
             let rawOverlap = min(frameH, max(0, result.overlap * heightScale))
@@ -249,6 +259,17 @@ class OverlapDetector {
 
         // 整段都被判为静止时不可靠，回退不裁固定栏
         return (top == limit ? 0 : top, bottom == limit ? 0 : bottom)
+    }
+
+    /// 整帧平均灰度差（归一化 0~1），用于判定两帧是否为静止帧
+    private static func wholeFrameMae(_ a: GrayGrid, _ b: GrayGrid) -> Double {
+        var sum = 0
+        let n = min(a.gray.count, b.gray.count)
+        for i in 0..<n {
+            sum += abs(Int(a.gray[i]) - Int(b.gray[i]))
+        }
+        guard n > 0 else { return 1 }
+        return Double(sum) / Double(n) / 255.0
     }
 
     /// 重叠行内的平均灰度差（归一化 0~1），跳过固定栏行与两侧边距
