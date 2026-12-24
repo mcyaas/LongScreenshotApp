@@ -55,14 +55,15 @@ class OverlapDetector {
     /// 网格匹配宽度（像素）。越小越快，过大反而受噪声影响
     private let gridTargetWidth = 260
 
-    /// 匹配可接受的最高平均误差（归一化 0~1）
-    private let maxAcceptableError: Double = 0.38
-    /// 最优与次优结果所需的最小误差分离度，避免在重复结构里误配
+    /// 细节归一化误差的可接受上限（离线标定：两页面准对 0.37~0.63，坏对 ≥0.77）
+    private let maxAcceptableError: Double = 0.75
+
+    /// 最优与次优结果的误差分离度，仅用于置信度加权与诊断，不作硬门槛
     private let minSeparation: Double = 0.12
 
-    /// 匹配不可信时的回退重叠比例（位移 = 帧高 × (1 - 该比例)）。
-    /// 真机反推慢滚相邻帧位移仅百来像素；回退按小位移估，避免半帧重复堆叠。
-    private let fallbackOverlapRatio: CGFloat = 0.88
+    /// 匹配不可信时的回退重叠比例。回退宁可多重叠（位移偏小），避免上一帧内容残留重复。
+    /// 离线微信样本：回退位移约帧高 5%，平均偏差 14px；旧 12% 兜底平均偏差 47px。
+    private let fallbackOverlapRatio: CGFloat = 0.95
 
     /// 候选重叠下限（比例）。位移上限 = 帧高 × (1 - 该比例)，收窄到慢滚合理范围。
     private let minOverlapRatio: Double = 0.70
@@ -71,7 +72,7 @@ class OverlapDetector {
     private let fixedTopMaxRatio: CGFloat = 0.20
 
     /// 整帧平均灰度差低于该值判为静止帧（位移 0），不跑重叠匹配。
-    /// 离线标定：静止帧整帧 MAE ≤0.002，活动帧 ≥0.011（微信、懂车帝两批样本）。
+    /// 离线标定：静止帧整帧 MAE ≤0.002，活动帧 ≥0.011。
     private let staticFrameMae: Double = 0.005
 
     /// 最近一次检测的逐对诊断样本
@@ -196,20 +197,36 @@ class OverlapDetector {
 
         var scores: [(overlap: Int, err: Double)] = []
         for ov in minOverlap...maxOverlap {
-            let err = Self.mae(upper, lower, overlap: ov,
-                               topFixed: topFixed, bottomFixed: bottomFixed)
+            let err = Self.detailError(upper, lower, overlap: ov,
+                                       topFixed: topFixed, bottomFixed: bottomFixed)
             scores.append((ov, err))
         }
         guard var best = scores.min(by: { $0.err < $1.err }) else {
             return (CGFloat(gh) * fallbackOverlapRatio, nil, true)
         }
 
-        // 局部精修：在最优位置附近 ±6 行内复核
+        // 多种子粗搜：在误差最低的一批位置里保留彼此相距足够远的种子，避免单一局部最优跑偏
+        var seeds: [Int] = []
+        for candidate in scores.sorted(by: { $0.err < $1.err }) {
+            if seeds.allSatisfy({ abs($0 - candidate.overlap) > 3 }) {
+                seeds.append(candidate.overlap)
+            }
+            if seeds.count == 12 { break }
+        }
+        // 种子邻域 ±2 精修
+        for seed in seeds {
+            for ov in max(minOverlap, seed - 2)...min(maxOverlap, seed + 2) {
+                let err = Self.detailError(upper, lower, overlap: ov,
+                                           topFixed: topFixed, bottomFixed: bottomFixed)
+                if err < best.err { best = (ov, err) }
+            }
+        }
+        // 最优位置 ±6 全行复核
         let lo = max(minOverlap, best.overlap - 6)
         let hi = min(maxOverlap, best.overlap + 6)
         for ov in lo...hi {
-            let err = Self.mae(upper, lower, overlap: ov,
-                               topFixed: topFixed, bottomFixed: bottomFixed)
+            let err = Self.detailError(upper, lower, overlap: ov,
+                                       topFixed: topFixed, bottomFixed: bottomFixed)
             if err < best.err { best = (ov, err) }
         }
 
@@ -218,7 +235,8 @@ class OverlapDetector {
         let separation = secondErr > 0 ? max(0, (secondErr - best.err) / secondErr) : 0
 
         let confidence = Double(1 - best.err) * (0.65 + 0.35 * separation)
-        let reliable = best.err <= maxAcceptableError && separation >= minSeparation
+        // 误差为主门槛；分离度只做置信度加权，避免在重复聊天结构里把位置已准的配对误杀
+        let reliable = best.err <= maxAcceptableError
 
         if reliable {
             return (CGFloat(best.overlap), CGFloat(confidence), false)
@@ -227,27 +245,28 @@ class OverlapDetector {
     }
 
     /// 相邻帧差分识别静止的顶部/底部固定栏（状态栏、导航栏、表头）。
-    /// 容忍局部动态元素：状态栏时间、电量图标会在个别列跳动，只要绝大多数列保持静止即判为固定栏。
+    /// 跳过与首帧重合的静止帧；单行差异列截尾前 80% 小值，容忍时钟、电量、悬浮胶囊等局部跳动。
     private static func fixedInsets(grids: [GrayGrid]) -> (top: Int, bottom: Int) {
         guard grids.count > 1, let first = grids.first else { return (0, 0) }
-        let others = grids.dropFirst()
+        let others = grids.dropFirst().filter { Self.wholeFrameMae(first, $0) > 0.001 }
+        guard !others.isEmpty else { return (0, 0) }
+
         let marginX = max(2, first.width / 8)
-        // 单列灰度差小于该值视为静止；静止列占比达到该比例即整行判固定。
-        let staticTol = 20
-        let staticRatio: Double = 0.70
+        // 截尾后列均值差阈值（归一化 0~1）
+        let fixedTol = 0.012
 
         func rowFixed(_ row: Int) -> Bool {
             others.allSatisfy { g in
-                var staticCols = 0
-                var total = 0
+                var diffs: [Int] = []
                 for x in marginX..<(first.width - marginX) {
                     let av = Int(first.gray[row * first.width + x])
                     let bv = Int(g.gray[row * g.width + x])
-                    total += 1
-                    if abs(av - bv) < staticTol { staticCols += 1 }
+                    diffs.append(abs(av - bv))
                 }
-                guard total > 0 else { return false }
-                return Double(staticCols) / Double(total) >= staticRatio
+                diffs.sort()
+                let kept = diffs.prefix(max(1, diffs.count * 4 / 5))
+                let mean = Double(kept.reduce(0, +)) / Double(kept.count) / 255.0
+                return mean < fixedTol
             }
         }
 
@@ -257,7 +276,7 @@ class OverlapDetector {
         while top < limit && rowFixed(top) { top += 1 }
         while bottom < limit && rowFixed(first.height - 1 - bottom) { bottom += 1 }
 
-        // 整段都被判为静止时不可靠，回退不裁固定栏
+        // 整段都被判为静止时不可靠（可能是页面白底背景），回退不裁固定栏
         return (top == limit ? 0 : top, bottom == limit ? 0 : bottom)
     }
 
@@ -272,15 +291,17 @@ class OverlapDetector {
         return Double(sum) / Double(n) / 255.0
     }
 
-    /// 重叠行内的平均灰度差（归一化 0~1），跳过固定栏行与两侧边距
-    private static func mae(_ a: GrayGrid, _ b: GrayGrid, overlap: Int,
-                            topFixed: Int, bottomFixed: Int) -> Double {
+    /// 重叠行内的细节归一化误差：灰度差除以边缘梯度强度。
+    /// 白底稀疏笔画在错误偏移下绝对误差也小，除以边缘细节后准对与错配才拉得开；细节不足的行判为不可比。
+    private static func detailError(_ a: GrayGrid, _ b: GrayGrid, overlap: Int,
+                                    topFixed: Int, bottomFixed: Int) -> Double {
         guard overlap > 0 else { return 1 }
         let marginX = max(2, a.width / 10)
         let colStep = max(1, a.width / 64)
         let rowStep = max(1, overlap / 80)
 
-        var sum = 0.0
+        var errSum = 0.0
+        var detail = 0.0
         var count = 0
         let startRow = topFixed
         let endRow = overlap - bottomFixed
@@ -292,11 +313,17 @@ class OverlapDetector {
             for col in stride(from: marginX, to: a.width - marginX, by: colStep) {
                 let av = Int(a.gray[aRow * a.width + col])
                 let bv = Int(b.gray[bRow * b.width + col])
-                sum += Double(abs(av - bv))
+                errSum += Double(abs(av - bv))
+
+                let ah = col > 0 ? abs(av - Int(a.gray[aRow * a.width + col - 1])) : 0
+                let bh = col > 0 ? abs(bv - Int(b.gray[bRow * b.width + col - 1])) : 0
+                let va = row > 0 ? abs(av - Int(a.gray[(aRow - 1) * a.width + col])) : 0
+                let vb = row > 0 ? abs(bv - Int(b.gray[(bRow - 1) * b.width + col])) : 0
+                detail += Double(max(ah, bh) + max(va, vb))
                 count += 1
             }
         }
-        guard count > 0 else { return 1 }
-        return sum / Double(count) / 255.0
+        guard count > 0, detail / Double(count) > 0.5 else { return 1 }
+        return errSum / detail
     }
 }
